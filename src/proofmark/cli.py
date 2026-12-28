@@ -72,8 +72,10 @@ def _print_summary(summary: report.RunSummary) -> None:
 
 
 def _print_diff(result: report.RunDiff) -> None:
-    for name in ("regressed", "improved", "shifted", "not_comparable"):
+    for name in ("regressed", "improved", "shifted", "unchanged", "not_comparable"):
         for change in getattr(result, name):
+            if name == "unchanged" and not change.edited:
+                continue  # only counted below, to keep the output short
             line = f"{name.upper().replace('_', ' ')}  {change.case_id}"
             if change.reason:
                 line += f"  ({change.reason})"
@@ -83,7 +85,9 @@ def _print_diff(result: report.RunDiff) -> None:
                     f"  {old.passed}/{old.passed + old.failed}"
                     f" -> {new.passed}/{new.passed + new.failed}"
                 )
-                if not change.conclusive:
+                if change.edited:
+                    line += f"  [{', '.join(change.edited)} edited]"
+                if name != "unchanged" and not change.conclusive:
                     line += "  (could be luck; use more --trials to be sure)"
             print(line)
     print(f"Unchanged: {len(result.unchanged)}")

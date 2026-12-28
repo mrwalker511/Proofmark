@@ -37,7 +37,7 @@ def _plan_case(dataset: Dataset, case: DatasetCase, options: RunOptions) -> Plan
     settings = case.settings(dataset.defaults)
     if options.trials is not None:
         settings = settings.model_copy(update={"trials": options.trials})
-    system = case.system if case.system is not None else dataset.system
+    system = dataset.system_for(case)
     # What was asked and how it was graded. Settings are left out so runs with
     # different trial counts stay comparable.
     identity = case.model_dump(mode="json", include={"prompt", "tools", "checks"})

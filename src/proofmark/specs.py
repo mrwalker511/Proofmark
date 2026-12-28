@@ -285,6 +285,9 @@ class Dataset(Spec):
         _require_unique_ids(self.cases)
         return self
 
+    def system_for(self, case: DatasetCase) -> str | None:
+        return case.system if case.system is not None else self.system
+
 
 # --- Skill suites (eval.yaml) -----------------------------------------------
 
