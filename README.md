@@ -4,8 +4,8 @@ A local-first eval and regression harness for LLM prompts, model swaps, and
 agent skills (`SKILL.md` files). Grading is deterministic: same output in,
 same verdict out.
 
-**Status:** early build. The test-suite format (`specs.py`) and the graders
-(`graders.py`) exist. Nothing calls a model yet.
+**Status:** early build. The test-suite format, graders, SQLite storage and model
+client exist. There is no command or API to run them yet.
 
 ## Develop
 

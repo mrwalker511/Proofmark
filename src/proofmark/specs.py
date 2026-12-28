@@ -4,10 +4,13 @@ Unknown fields are rejected everywhere, so a typo fails loudly at load time
 instead of silently weakening a test.
 """
 
+import hashlib
+import json
 import re
 from collections.abc import Iterable
 from pathlib import PurePosixPath
 from typing import Annotated, Any, ClassVar, Literal, Self
+from urllib.parse import urlsplit
 
 from jsonschema.exceptions import SchemaError
 from jsonschema.validators import Draft202012Validator, validator_for
@@ -28,6 +31,19 @@ def _relative_path(value: str) -> str:
     if "\\" in value or path.is_absolute() or ".." in path.parts or not path.parts:
         raise ValueError("must be a relative path with forward slashes and no '..'")
     return str(path)
+
+
+def _base_url(value: str) -> str:
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("must be a full http:// or https:// URL")
+    # The URL is saved with every run, so it must not carry secrets.
+    if "@" in parts.netloc or parts.query or parts.fragment:
+        raise ValueError(
+            "must not contain credentials, a query or a fragment; "
+            "use `api_key_env` for keys"
+        )
+    return value.rstrip("/")
 
 
 def _regex(value: str) -> str:
@@ -68,6 +84,20 @@ JsonSchema = Annotated[dict[str, JsonValue], AfterValidator(_json_schema)]
 
 class Spec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, serialize_by_alias=True)
+
+
+def content_hash(spec: Spec) -> str:
+    """Stable hash of a spec, independent of key order and formatting."""
+    canonical = json.dumps(spec.model_dump(mode="json"), sort_keys=True)
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+class Endpoint(Spec):
+    """An OpenAI-compatible server and the model to ask for."""
+
+    base_url: Annotated[str, AfterValidator(_base_url)]
+    model: NonEmpty
+    api_key_env: NonEmpty | None = None  # NAME of an env var, never the key
 
 
 # --- Checks -----------------------------------------------------------------
