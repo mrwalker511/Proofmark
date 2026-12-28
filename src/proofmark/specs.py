@@ -100,6 +100,16 @@ class Endpoint(Spec):
     api_key_env: NonEmpty | None = None  # NAME of an env var, never the key
 
 
+class RunOptions(Spec):
+    trials: Annotated[int, Field(ge=1)] | None = None  # replaces every case's trials
+    # Above 1 is faster, but distorts latency on a local server.
+    concurrency: Annotated[int, Field(ge=1)] = 1
+
+
+class EvalRunRequest(Endpoint, RunOptions):
+    dataset: NonEmpty  # name of a registered dataset; the latest version runs
+
+
 # --- Checks -----------------------------------------------------------------
 
 

@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from importlib.resources import files
 from pathlib import Path
 from typing import Any, Literal, Self
@@ -195,7 +195,8 @@ class Database:
             skill_path=skill.path if skill else None,
             skill_hash=skill.hash if skill else None,
             skill_md=skill.md if skill else None,
-            created_at=_now(),
+            created_at=(now := _now()),
+            heartbeat_at=now,
         )
         return run_id
 
@@ -210,12 +211,28 @@ class Database:
     ) -> None:
         self._update_run(
             "UPDATE runs SET status = ?, error = ?, finished_at = ? "
-            "WHERE id = ? AND status IN ('queued', 'running')",
+            # A live run may have been marked interrupted if the computer slept.
+            "WHERE id = ? AND status IN ('queued', 'running', 'interrupted')",
             status,
             error,
             _now(),
             run_id,
         )
+
+    def heartbeat(self, run_id: str) -> None:
+        self._conn.execute(
+            "UPDATE runs SET heartbeat_at = ? WHERE id = ?", (_now(), run_id)
+        )
+
+    def recover_stale_runs(self, max_age_s: float = 60) -> int:
+        """Mark runs whose process died as interrupted. Returns how many."""
+        cutoff = (datetime.now(UTC) - timedelta(seconds=max_age_s)).isoformat()
+        return self._conn.execute(
+            "UPDATE runs SET status = 'interrupted', finished_at = heartbeat_at, "
+            "error = 'the process running this eval stopped' "
+            "WHERE status IN ('queued', 'running') AND heartbeat_at < ?",
+            (cutoff,),
+        ).rowcount
 
     def _update_run(self, sql: str, *args: Any) -> None:
         if self._conn.execute(sql, args).rowcount != 1:
@@ -223,6 +240,14 @@ class Database:
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         return self._one("SELECT * FROM runs WHERE id = ?", run_id)
+
+    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
+        return self._all(
+            "SELECT r.id, r.status, r.model, r.created_at, s.name AS suite, "
+            "s.version FROM runs r JOIN suites s ON s.id = r.suite_id "
+            "ORDER BY r.created_at DESC, r.rowid DESC LIMIT ?",
+            limit,
+        )
 
     # --- Results ---
 

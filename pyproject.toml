@@ -5,11 +5,16 @@ description = "Local-first eval and regression harness for LLMs and agent skills
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.170.1",
     "httpx>=0.28",
     "jsonschema>=4.23",
     "pydantic>=2.11",
     "pyyaml>=6.0",
+    "uvicorn>=0.58.0",
 ]
+
+[project.scripts]
+proofmark = "proofmark.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3"]
@@ -21,4 +26,8 @@ build-backend = "hatchling.build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # Only the test client is affected; not worth a second HTTP library.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
