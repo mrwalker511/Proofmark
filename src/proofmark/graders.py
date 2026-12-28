@@ -23,6 +23,7 @@ class GraderError(Exception):
 class ToolCall:
     name: str
     arguments: dict[str, Any] | None  # None: the model sent unusable arguments
+    id: str = ""  # links a tool's result back to the call; not graded
 
 
 @dataclass(frozen=True)

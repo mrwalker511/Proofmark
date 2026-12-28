@@ -5,6 +5,7 @@ description = "Local-first eval and regression harness for LLMs and agent skills
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.28",
     "jsonschema>=4.23",
     "pydantic>=2.11",
     "pyyaml>=6.0",
