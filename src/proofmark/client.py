@@ -23,6 +23,10 @@ class ClientError(Exception):
     """The server could not give a usable answer. Not the model's fault."""
 
 
+class FatalClientError(ClientError):
+    """Every further request would fail the same way, so stop the run."""
+
+
 @dataclass(frozen=True)
 class ChatResponse:
     text: str
@@ -76,13 +80,15 @@ class ChatClient:
         except TimeoutError:
             raise ClientError(f"no answer within {timeout_s:g} s") from None
         except httpx.ConnectError as exc:
-            raise ClientError(
+            raise FatalClientError(
                 f"cannot connect to {self._endpoint.base_url}; is the server running?"
             ) from exc
         except httpx.HTTPError as exc:
             raise ClientError(self._redact(f"{type(exc).__name__}: {exc}")) from exc
         if not response.is_success:
-            raise ClientError(
+            # 401: bad key. 404: wrong URL or model name.
+            fatal = response.status_code in (401, 404)
+            raise (FatalClientError if fatal else ClientError)(
                 self._redact(f"HTTP {response.status_code}: {response.text}")[:500]
             )
         return _parse(response, latency_ms)

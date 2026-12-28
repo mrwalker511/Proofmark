@@ -24,8 +24,9 @@ CREATE TABLE runs (
   skill_hash  TEXT,             -- hash of the skill folder, minus evals/
   skill_md    TEXT,             -- exact SKILL.md text that was tested
   error       TEXT,             -- why the run itself broke, if it did
-  created_at  TEXT NOT NULL,
-  finished_at TEXT
+  created_at   TEXT NOT NULL,
+  heartbeat_at TEXT NOT NULL,   -- refreshed while alive; goes stale after a crash
+  finished_at  TEXT
 );
 
 -- One row per case x arm x trial.

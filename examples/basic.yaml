@@ -1,0 +1,37 @@
+name: basic
+system: Answer as briefly as possible.
+defaults:
+  trials: 3
+cases:
+  - id: capital
+    prompt: What is the capital of France?
+    checks:
+      - {type: contains, value: paris, ignore_case: true}
+
+  - id: strict-json
+    prompt: >-
+      Reply with only a JSON object, no other text. It must have the keys
+      "name" (a string) and "age" (a whole number), for Ada, aged 36.
+    checks:
+      - type: json_schema
+        schema:
+          type: object
+          required: [name, age]
+          properties:
+            name: {const: Ada}
+            age: {const: 36}
+
+  - id: weather-tool
+    prompt: What's the weather in Oslo right now?
+    tools:
+      - type: function
+        function:
+          name: get_weather
+          description: Get the current weather for a city.
+          parameters:
+            type: object
+            required: [city]
+            properties:
+              city: {type: string}
+    checks:
+      - {type: tool_call, name: get_weather, args: {city: Oslo}}

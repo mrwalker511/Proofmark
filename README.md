@@ -4,17 +4,65 @@ A local-first eval and regression harness for LLM prompts, model swaps, and
 agent skills (`SKILL.md` files). Grading is deterministic: same output in,
 same verdict out.
 
-**Status:** early build. The test-suite format, graders, SQLite storage and model
-client exist. There is no command or API to run them yet.
+**Status:** datasets, runs and run comparison work. The skill tester is next.
+
+## Quick start
+
+Start any OpenAI-compatible server. For `llama.cpp`, tool-call tests may need
+the server's `--jinja` option on older versions. Then:
+
+```bash
+uv sync
+uv run proofmark run examples/basic.yaml --model my-model
+```
+
+The server defaults to `http://localhost:8080/v1`. To use another one:
+
+```bash
+export OPENAI_API_KEY=...
+uv run proofmark run examples/basic.yaml --model MODEL \
+  --base-url https://api.openai.com/v1 --api-key-env OPENAI_API_KEY
+```
+
+Compare two runs of the same dataset, for example before and after a model swap:
+
+```bash
+uv run proofmark runs                  # list run ids
+uv run proofmark diff BASE_ID TARGET_ID
+```
+
+Exit codes: `0` pass, `1` failures or regressions, `2` harness error (server
+down, bad file, trials that could not be graded).
+
+## Reading the results
+
+- **A case passes only if every trial passes.** Lower `pass_threshold` to allow
+  some misses.
+- **The range next to a pass rate** is where the true rate probably lies (95%
+  confidence). Three trials is a smoke test. Use `--trials 10` for decisions.
+- **"Could be luck"** in a diff means the two ranges overlap.
+- **Errors are not failures.** A timeout or server error leaves the case
+  ungraded instead of blaming the model.
+
+## API
+
+`uv run proofmark serve` starts it at `http://127.0.0.1:8000`, with interactive
+docs at `/docs`. It accepts local connections only.
+
+| Route | Does |
+|---|---|
+| `POST /datasets` | Save a dataset. Changed content becomes a new version. |
+| `POST /evals/run` | Start a run in the background and return its `run_id`. |
+| `GET /evals/{run_id}` | Summary, latency and failed trials with traces. |
+| `GET /evals/diff?base=&target=` | Regressions and improvements. |
 
 ## Develop
 
 ```bash
-uv sync
 uv run pytest
 ```
 
-## Skill test suites
+## Skill test suites (not runnable yet)
 
 A skill's tests live in `my-skill/evals/eval.yaml`. See
 [`tests/fixtures/eval.yaml`](tests/fixtures/eval.yaml) for a full example.
