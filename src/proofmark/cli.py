@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 import yaml
@@ -14,6 +15,7 @@ from proofmark import report
 from proofmark.client import ClientError
 from proofmark.db import Database, Result
 from proofmark.runner import execute, plan_dataset_run
+from proofmark.skills.static import check_skill
 from proofmark.specs import Dataset, Endpoint, RunOptions
 
 PASS, FAIL, ERROR = 0, 1, 2
@@ -158,6 +160,20 @@ def _cmd_runs(args: argparse.Namespace, db: Database) -> int:
     return PASS
 
 
+def _cmd_check(args: argparse.Namespace) -> int:
+    findings = check_skill(args.skill)
+    if args.json:
+        print(json.dumps([asdict(finding) for finding in findings], indent=2))
+    else:
+        for finding in findings:
+            print(
+                f"{finding.severity.upper():<7}  {finding.location}  {finding.message}"
+            )
+        errors = sum(finding.severity == "error" for finding in findings)
+        print(f"{errors} errors, {len(findings) - errors} warnings")
+    return FAIL if any(f.severity == "error" for f in findings) else PASS
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     import uvicorn
 
@@ -176,6 +192,7 @@ def _parser() -> argparse.ArgumentParser:
         default=os.environ.get("PROOFMARK_DB", "proofmark.db"),
         help="database file (default: $PROOFMARK_DB or ./proofmark.db)",
     )
+    parser.set_defaults(needs_db=True)
     commands = parser.add_subparsers(dest="command", required=True)
 
     run = commands.add_parser("run", help="test a model against a dataset file")
@@ -196,7 +213,11 @@ def _parser() -> argparse.ArgumentParser:
     diff.add_argument("target")
     diff.set_defaults(handler=_cmd_diff)
 
-    for command in (run, show, diff):
+    check = commands.add_parser("check", help="check a skill folder, no model needed")
+    check.add_argument("skill", type=Path, help="folder that holds SKILL.md")
+    check.set_defaults(handler=_cmd_check, needs_db=False)
+
+    for command in (run, show, diff, check):
         command.add_argument("--json", action="store_true", help="print JSON")
 
     runs = commands.add_parser("runs", help="list recent runs")
@@ -204,15 +225,15 @@ def _parser() -> argparse.ArgumentParser:
 
     serve = commands.add_parser("serve", help="start the local API")
     serve.add_argument("--port", type=int, default=8000)
-    serve.set_defaults(handler=None)
+    serve.set_defaults(handler=_cmd_serve, needs_db=False)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.command == "serve":
-        return _cmd_serve(args)
     try:
+        if not args.needs_db:
+            return args.handler(args)
         with Database(args.db) as db:
             db.recover_stale_runs()
             return args.handler(args, db)
