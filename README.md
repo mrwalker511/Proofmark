@@ -6,6 +6,8 @@ same verdict out.
 
 **Status:** datasets, runs and run comparison work. The skill tester is next.
 
+**New here? Read the [how-to guide](docs/GUIDE.md).**
+
 ## Quick start
 
 Start any OpenAI-compatible server. For `llama.cpp`, tool-call tests may need
