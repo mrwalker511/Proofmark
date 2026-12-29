@@ -242,15 +242,28 @@ between the two runs.
 | `REGRESSED` | Passed before, fails now. |
 | `IMPROVED` | Failed before, passes now. |
 | `SHIFTED` | Same verdict, but a different pass rate. |
-| `NOT COMPARABLE` | The case was added, removed or edited, or had errors. |
+| `UNCHANGED` | Same verdict and pass rate. Listed only if you edited the case, otherwise just counted. |
+| `NOT COMPARABLE` | The case was added or removed, its checks were edited, or it had errors. |
 
 **"Could be luck"** means the difference is too small to be sure about. With 3
 trials, nearly every change gets this label. Use `--trials 10` or more before
 making a decision.
 
-**Testing a prompt change?** Editing `prompt`, `system`, `tools` or `checks`
-makes that case "not comparable", because it's no longer the same test. Compare
-the pass rates from `proofmark show` side by side instead.
+**Testing a prompt change** works the same way. Run the dataset, edit the
+`prompt`, `system` or `tools` in the file, run it again, then compare. Edited
+cases are labelled:
+
+```text
+IMPROVED  refund-window  2/10 -> 10/10  [prompt edited]
+```
+
+Keep three things the same:
+
+- **The case `id`**, or the diff sees one case removed and another added.
+- **The `checks`.** Different rules make it a different test, so those cases
+  aren't compared.
+- **The model.** If you change the model and the prompt together, you can't tell
+  which one made the difference.
 
 ## 7. Use a cloud model
 

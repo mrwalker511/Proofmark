@@ -177,7 +177,8 @@ def test_diff_buckets(db, llm):
     first = dataset(*({"id": i} for i in ids), defaults=settings)
     base = run(db, llm, first, ["ok", "ok"] * 2 + ["no", "no"] + ["ok", "ok"] * 3)
     cases = [{"id": i} for i in ids[:4]]
-    cases += [{"id": "edited", "prompt": "new"}, {"id": "fresh"}]
+    new_check = [{"type": "contains", "value": "k"}]
+    cases += [{"id": "edited", "checks": new_check}, {"id": "fresh"}]
     second = dataset(*cases, defaults=settings)
     replies = ["ok", "ok", "no", "no", "ok", "ok", "ok", "no"] + ["ok"] * 4
     target = run(db, llm, second, replies)
@@ -193,16 +194,44 @@ def test_diff_buckets(db, llm):
         "unchanged": ["same"],
     }
     assert {c.case_id: c.reason for c in result.not_comparable} == {
-        "edited": "edited",
+        "edited": "checks edited",
         "gone": "removed",
         "fresh": "added",
     }
 
 
-def test_shared_system_prompt_change_counts_as_an_edit(db, llm):
+TOOL = {"type": "function", "function": {"name": "t"}}
+
+
+@pytest.mark.parametrize(
+    ("new", "edited"),
+    [
+        ({"prompt": "new"}, ["prompt"]),
+        ({"tools": [TOOL]}, ["tools"]),
+        ({"prompt": "new", "system": "s"}, ["prompt", "system"]),
+        ({"trials": 3}, []),  # settings are not part of the question
+    ],
+)
+def test_prompt_edits_are_compared_and_labelled(db, llm, new, edited):
+    base = run(db, llm, dataset({"id": "a"}), ["no"] * 3)
+    target = run(db, llm, dataset({"id": "a"} | new), ["ok"] * 3)
+    result = diff(db, base, target)
+    assert result.not_comparable == []
+    assert result.improved[0].edited == edited
+
+
+def test_shared_system_prompt_edit_is_labelled(db, llm):
     base = run(db, llm, dataset({"id": "a"}, system="x"), ["ok"] * 3)
     target = run(db, llm, dataset({"id": "a"}, system="y"), ["ok"] * 3)
-    assert diff(db, base, target).not_comparable[0].reason == "edited"
+    assert diff(db, base, target).unchanged[0].edited == ["system"]
+
+
+def test_prompt_and_check_edit_together_is_not_comparable(db, llm):
+    base = run(db, llm, dataset({"id": "a"}), ["ok"] * 3)
+    both = {"id": "a", "prompt": "new", "checks": [{"type": "valid_json"}]}
+    target = run(db, llm, dataset(both), ["1"] * 3)
+    change = diff(db, base, target).not_comparable[0]
+    assert (change.reason, change.edited) == ("checks edited", ["prompt", "checks"])
 
 
 @pytest.mark.parametrize(("trials", "conclusive"), [(3, False), (5, True)])

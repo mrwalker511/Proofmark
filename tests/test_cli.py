@@ -28,6 +28,7 @@ def cli(tmp_path, llm, capsys):
         return call("run", dataset, "--model", "m", "--base-url", llm.base_url, *extra)
 
     call.run = run
+    call.dataset = dataset
     return call
 
 
@@ -53,6 +54,20 @@ def test_run_show_diff_and_list(cli):
 
     code, out, _ = cli("runs")
     assert [line.split()[0] for line in out.splitlines()] == [target, base]
+
+
+def test_diff_labels_prompt_edits(cli):
+    cli.run("bad", "bad")
+    cli.dataset.write_text(cli.dataset.read_text().replace("prompt: hi", "prompt: yo"))
+    cli.run("ok", "ok")
+    cli.run("ok", "ok")
+    third, second, first = (x.split()[0] for x in cli("runs")[1].splitlines())
+    code, out, _ = cli("diff", first, second)
+    assert code == 0
+    assert "IMPROVED  greet  0/2 -> 2/2  [prompt edited]" in out
+    code, out, _ = cli("diff", second, third)
+    assert "greet" not in out
+    assert "Unchanged: 1" in out
 
 
 def test_harness_errors_exit_2(cli, tmp_path):

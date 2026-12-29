@@ -26,7 +26,8 @@ uv run proofmark run examples/basic.yaml --model MODEL \
   --base-url https://api.openai.com/v1 --api-key-env OPENAI_API_KEY
 ```
 
-Compare two runs of the same dataset, for example before and after a model swap:
+Compare two runs of the same dataset, for example before and after a model swap
+or a prompt edit:
 
 ```bash
 uv run proofmark runs                  # list run ids

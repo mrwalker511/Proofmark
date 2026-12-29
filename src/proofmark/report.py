@@ -6,6 +6,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from proofmark.db import Database
+from proofmark.specs import Dataset
 
 Verdict = Literal["pass", "fail", "error"]
 
@@ -80,6 +81,7 @@ class CaseChange(BaseModel):
     arm: str
     base: CaseSummary | None
     target: CaseSummary | None
+    edited: list[str] = []  # what changed in the case: prompt, system, tools, checks
     # False when the two pass ranges overlap: the change could be luck.
     conclusive: bool = False
     reason: str | None = None  # why it is not comparable
@@ -203,6 +205,17 @@ def summarize(db: Database, run_id: str) -> RunSummary:
     )
 
 
+def _case_parts(suite: dict[str, Any], case_id: str) -> dict[str, Any]:
+    dataset = Dataset.model_validate(suite["spec"])
+    case = next(case for case in dataset.cases if case.id == case_id)
+    return {
+        "prompt": case.prompt,
+        "system": dataset.system_for(case),
+        "tools": case.tools,
+        "checks": case.checks,
+    }
+
+
 def diff(db: Database, base_id: str, target_id: str) -> RunDiff:
     base_run, target_run = _load(db, base_id), _load(db, target_id)
     for run in (base_run, target_run):
@@ -233,13 +246,20 @@ def diff(db: Database, base_id: str, target_id: str) -> RunDiff:
         change = CaseChange(case_id=case_id, arm=arm, base=old, target=new)
         if old is None or new is None:
             change.reason = "added" if old is None else "removed"
-        elif (
-            base_run["config"]["cases"][case_id]["hash"]
-            != target_run["config"]["cases"][case_id]["hash"]
-        ):
-            change.reason = "edited"
-        elif "error" in (old.verdict, new.verdict):
-            change.reason = "error"
+        else:
+            if (
+                base_run["config"]["cases"][case_id]["hash"]
+                != target_run["config"]["cases"][case_id]["hash"]
+            ):
+                was = _case_parts(base_suite, case_id)
+                now = _case_parts(target_suite, case_id)
+                change.edited = [part for part in was if was[part] != now[part]]
+            # A new prompt is still graded by the same rules. New rules are not
+            # the same test.
+            if "checks" in change.edited:
+                change.reason = "checks edited"
+            elif "error" in (old.verdict, new.verdict):
+                change.reason = "error"
         if change.reason:
             out.not_comparable.append(change)
             continue
