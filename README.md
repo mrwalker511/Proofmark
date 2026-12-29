@@ -4,7 +4,8 @@ A local-first eval and regression harness for LLM prompts, model swaps, and
 agent skills (`SKILL.md` files). Grading is deterministic: same output in,
 same verdict out.
 
-**Status:** datasets, runs and run comparison work. The skill tester is next.
+**Status:** datasets, runs, run comparison and skill checks work. Running a
+skill's tests against a model is next.
 
 **New here? Read the [how-to guide](docs/GUIDE.md).**
 
@@ -36,6 +37,12 @@ uv run proofmark diff BASE_ID TARGET_ID
 
 Exit codes: `0` pass, `1` failures or regressions, `2` harness error (server
 down, bad file, trials that could not be graded).
+
+Check a skill folder for mistakes, no model needed:
+
+```bash
+uv run proofmark check path/to/my-skill
+```
 
 ## Reading the results
 

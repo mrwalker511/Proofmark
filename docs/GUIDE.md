@@ -11,8 +11,8 @@ Use it to answer questions like:
 - Does this model give the right answer every time, or only sometimes?
 
 > **What works today:** testing prompts and models with datasets, from the
-> command line or the API. Testing agent skills (`SKILL.md` files) is not built
-> yet.
+> command line or the API, and checking skill folders for mistakes. Running a
+> skill's tests against a model is not built yet.
 
 **Contents**
 
@@ -25,7 +25,8 @@ Use it to answer questions like:
 7. [Use a cloud model](#7-use-a-cloud-model)
 8. [Use the API](#8-use-the-api)
 9. [Use it in scripts and CI](#9-use-it-in-scripts-and-ci)
-10. [Fix common problems](#10-fix-common-problems)
+10. [Check a skill](#10-check-a-skill)
+11. [Fix common problems](#11-fix-common-problems)
 
 ## 1. Install
 
@@ -331,19 +332,59 @@ happened:
 
 | Code | Meaning |
 |---|---|
-| `0` | Everything passed, or `diff` found no regressions |
-| `1` | A case failed, or `diff` found a regression |
+| `0` | Everything passed, `diff` found no regressions, or `check` found no errors |
+| `1` | A case failed, `diff` found a regression, or `check` found an error |
 | `2` | Something broke: server down, bad file, ungraded trials |
 | `130` | You pressed Ctrl-C |
 
-Add `--json` to `run`, `show` or `diff` for output a program can read. Progress
+Add `--json` to `run`, `show`, `diff` or `check` for output a program can read. Progress
 messages go to a separate stream, so they won't mix with it:
 
 ```bash
 uv run proofmark run my-tests.yaml --model my-model --json > result.json
 ```
 
-## 10. Fix common problems
+## 10. Check a skill
+
+A skill is a folder with a `SKILL.md` file that teaches an AI agent how to do a
+job. This finds mistakes in one, without needing a model:
+
+```bash
+uv run proofmark check path/to/my-skill
+```
+
+```text
+ERROR    SKILL.md:12  linked file references/schema.md is missing
+WARNING  SKILL.md  `description` doesn't say when to use the skill; try adding 'Use when ...'
+1 errors, 1 warnings
+```
+
+The number after `SKILL.md:` is the line.
+
+**Errors** are things that are broken:
+
+- `SKILL.md` is missing, or its header isn't valid.
+- The name or description is missing, too long, or badly formatted.
+- A link points to a missing file, or outside the skill folder.
+- `evals/eval.yaml` has a mistake, names the wrong skill, or needs a fixture
+  file that isn't there.
+- A limit you set in `eval.yaml` is broken: `max_body_tokens` or
+  `required_files`.
+
+**Warnings** are worth a look, but may be fine:
+
+- The description doesn't say when to use the skill. Agents pick skills by their
+  description, so this one matters.
+- A path like `scripts/run.py` is mentioned but doesn't exist. Skills often use
+  such paths as examples. To make a file mandatory, add it to `required_files`.
+- The instructions are over about 5,000 tokens. The count is an estimate (one
+  token per 4 characters).
+- The folder name differs from the skill's `name`.
+- There is no `evals/eval.yaml` yet.
+
+Only `SKILL.md` is searched for links, not the files it links to.
+
+## 11. Fix common problems
 
 | Problem | Try this |
 |---|---|
